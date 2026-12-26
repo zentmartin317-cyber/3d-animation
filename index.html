@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0b1424" />
+  <meta name="description" content="Interaktives 3D-Aerodynamik-Labor: Flügel, Auftrieb, Widerstand, Luftstrom und Strömungsabriss untersuchen." />
+  <title>WingLab 3D – Interaktive Aerodynamik</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #08111f;
+      --panel: rgba(15, 27, 45, .92);
+      --panel-2: #13233a;
+      --panel-3: #1b2e49;
+      --line: rgba(154, 183, 218, .17);
+      --text: #eaf2ff;
+      --muted: #9eb1ca;
+      --blue: #4b9dff;
+      --blue-2: #80c4ff;
+      --cyan: #3bd3d0;
+      --orange: #ff9a4c;
+      --green: #5dd6a1;
+      --red: #ff707d;
+      --shadow: 0 18px 55px rgba(0,0,0,.28);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--text); }
+    body { background-image: radial-gradient(ellipse at 18% 0%, rgba(35,91,157,.20), transparent 38%), radial-gradient(ellipse at 100% 80%, rgba(16,123,128,.10), transparent 32%); }
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+    button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--blue-2); outline-offset: 3px; }
+    .app-shell { max-width: 1680px; margin: 0 auto; padding: 22px clamp(12px, 2.2vw, 34px) 36px; }
+    .topbar { display:flex; align-items:center; justify-content:space-between; gap:18px; margin-bottom:18px; }
+    .brand { display:flex; align-items:center; gap:13px; min-width:0; }
+    .brand-mark { width:42px; height:42px; border-radius:13px; display:grid; place-items:center; background:linear-gradient(145deg,#2565bd,#22a3b6); box-shadow:0 8px 26px rgba(38,128,201,.25); font-size:21px; }
+    .brand h1 { font-size:clamp(18px,2vw,24px); letter-spacing:-.04em; margin:0; font-weight:750; }
+    .brand p { margin:3px 0 0; color:var(--muted); font-size:12px; }
+    .top-actions { display:flex; gap:8px; align-items:center; flex-wrap:wrap; justify-content:flex-end; }
+    .pill, .icon-btn, .btn { border:1px solid var(--line); background:rgba(20,37,59,.8); color:var(--text); border-radius:10px; padding:9px 12px; transition:.18s ease; }
+    .pill { font-size:11px; color:#bcd2ef; border-radius:999px; padding:7px 11px; }
+    .icon-btn { width:38px; height:38px; display:grid; place-items:center; padding:0; font-size:16px; }
+    .btn:hover, .icon-btn:hover { background:#203b5f; border-color:rgba(115,174,240,.42); transform:translateY(-1px); }
+    .btn.primary { background:linear-gradient(135deg,#286ac2,#247eae); border-color:rgba(126,189,255,.32); }
+    .btn.primary:hover { filter:brightness(1.13); }
+    .btn.small { padding:7px 10px; font-size:12px; }
+    .layout { display:grid; grid-template-columns:minmax(0,1.75fr) minmax(310px,.82fr); gap:17px; align-items:start; }
+    .left-column, .right-column { min-width:0; display:grid; gap:15px; }
+    .card { background:linear-gradient(155deg,rgba(18,33,54,.96),rgba(12,23,39,.96)); border:1px solid var(--line); border-radius:17px; box-shadow:var(--shadow); overflow:hidden; }
+    .card-head { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:15px 17px; border-bottom:1px solid var(--line); }
+    .card-title { margin:0; font-size:13px; font-weight:700; letter-spacing:.01em; }
+    .eyebrow { color:var(--muted); text-transform:uppercase; font-weight:750; letter-spacing:.12em; font-size:9px; }
+    .stage-card { position:relative; }
+    .stage-head { position:absolute; top:13px; left:15px; right:15px; z-index:5; display:flex; justify-content:space-between; align-items:flex-start; pointer-events:none; }
+    .stage-head > * { pointer-events:auto; }
+    .stage-title { background:rgba(8,17,31,.72); backdrop-filter:blur(12px); border:1px solid rgba(168,196,225,.16); border-radius:11px; padding:9px 12px; }
+    .stage-title strong { display:block; font-size:12px; }
+    .stage-title span { display:block; font-size:10px; color:var(--muted); margin-top:3px; }
+    .stage-actions { display:flex; gap:7px; }
+    #viewport { height: min(67vh, 650px); min-height:420px; width:100%; position:relative; overflow:hidden; background:radial-gradient(ellipse at 48% 38%,#e9f2f8 0%,#cad9e8 47%,#aebfd1 100%); }
+    #viewport canvas { display:block; width:100%; height:100%; touch-action:pan-y; }
+    .scene-label { position:absolute; z-index:4; pointer-events:auto; border:1px solid rgba(37,76,120,.25); border-radius:6px; padding:5px 7px; color:#13283d; background:rgba(250,253,255,.88); box-shadow:0 4px 12px rgba(13,31,51,.13); font-size:10px; font-weight:800; letter-spacing:.02em; white-space:nowrap; transform:translate(-50%,-50%); transition:opacity .15s; }
+    .scene-label::before { content:""; position:absolute; width:5px; height:5px; border-radius:50%; background:var(--blue); left:-3px; top:50%; transform:translateY(-50%); }
+    .scene-label.hidden { display:none; }
+    .scene-help { position:absolute; left:15px; bottom:13px; color:#263e55; background:rgba(247,251,255,.75); border:1px solid rgba(44,79,112,.14); padding:7px 10px; border-radius:9px; font-size:10px; pointer-events:none; }
+    .view-switch { display:flex; gap:5px; padding:4px; background:rgba(6,17,30,.82); border:1px solid rgba(180,205,232,.16); border-radius:11px; backdrop-filter:blur(12px); }
+    .view-switch button { background:transparent; color:#b5c5d9; border:0; padding:7px 10px; font-size:11px; border-radius:8px; }
+    .view-switch button.active { background:#2b70bf; color:white; box-shadow:0 3px 10px rgba(0,0,0,.15); }
+    .playback { padding:13px 16px 15px; display:flex; align-items:center; gap:10px; border-top:1px solid rgba(16,42,70,.10); background:rgba(11,24,41,.75); }
+    .play-btn { min-width:94px; }
+    .control-inline { display:flex; align-items:center; gap:8px; color:var(--muted); font-size:11px; }
+    select { background:#172a43; color:var(--text); border:1px solid var(--line); padding:8px 9px; border-radius:8px; }
+    .playback-spacer { flex:1; }
+    .status { display:flex; align-items:center; gap:7px; color:#afd0ec; font-size:11px; }
+    .status-dot { width:7px; height:7px; border-radius:50%; background:var(--green); box-shadow:0 0 12px rgba(93,214,161,.65); }
+    .status-dot.paused { background:#8b9bb1; box-shadow:none; }
+    .metrics { display:grid; grid-template-columns:repeat(4,1fr); gap:9px; padding:0 15px 15px; }
+    .metric { border:1px solid var(--line); background:rgba(27,46,73,.56); border-radius:11px; padding:11px 12px; min-width:0; }
+    .metric-label { font-size:10px; color:var(--muted); display:flex; justify-content:space-between; align-items:center; gap:5px; }
+    .metric-value { font-size:clamp(17px,2vw,22px); font-weight:750; letter-spacing:-.04em; margin-top:5px; white-space:nowrap; }
+    .metric-unit { color:#9cb2cd; font-size:10px; font-weight:500; letter-spacing:0; }
+    .metric-sub { color:#7f99b7; font-size:9px; margin-top:3px; }
+    .section-body { padding:15px 16px 17px; }
+    .section-top { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:13px; }
+    .section-top h3 { font-size:12px; margin:0; }
+    .section-top span { color:var(--muted); font-size:10px; }
+    .control { margin:15px 0 17px; }
+    .control:first-child { margin-top:0; }
+    .control-row { display:flex; justify-content:space-between; align-items:center; gap:9px; margin-bottom:8px; }
+    .control label { font-size:11px; color:#dce8f8; font-weight:650; }
+    .control output { color:#8fc5ff; font-size:11px; font-variant-numeric:tabular-nums; }
+    input[type="range"] { display:block; width:100%; accent-color:#4c9dff; cursor:pointer; }
+    .range-limits { display:flex; justify-content:space-between; color:#768da9; font-size:9px; margin-top:4px; }
+    .control-note { color:#849bb6; font-size:9px; line-height:1.45; margin-top:6px; }
+    .preset-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+    .preset { text-align:left; padding:10px; border-radius:10px; border:1px solid var(--line); background:rgba(27,46,73,.48); color:var(--text); }
+    .preset:hover { border-color:rgba(89,163,244,.55); background:rgba(39,77,118,.55); }
+    .preset strong { display:block; font-size:11px; }
+    .preset small { display:block; margin-top:4px; color:var(--muted); font-size:9px; }
+    .toggle-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+    .toggle { display:flex; align-items:center; gap:8px; padding:9px 10px; border:1px solid var(--line); background:rgba(27,46,73,.42); border-radius:9px; color:#c6d6e9; font-size:10px; cursor:pointer; }
+    .toggle input { accent-color:var(--blue); }
+    .toggle:hover { background:rgba(39,77,118,.5); }
+    .info-box { border:1px solid rgba(64,154,215,.25); background:linear-gradient(135deg,rgba(31,83,125,.22),rgba(25,49,77,.36)); padding:12px; border-radius:11px; }
+    .info-box h4 { margin:0 0 5px; font-size:11px; }
+    .info-box p { margin:0; color:#aebfd4; font-size:10px; line-height:1.55; }
+    .formula { font-family:ui-monospace,SFMono-Regular,Consolas,monospace; color:#8fc5ff; background:rgba(2,12,24,.35); border:1px solid var(--line); border-radius:7px; padding:8px 9px; font-size:10px; margin-top:9px; overflow-x:auto; }
+    .legend { display:flex; flex-wrap:wrap; gap:12px; padding:0 16px 15px; color:var(--muted); font-size:9px; }
+    .legend span { display:flex; align-items:center; gap:5px; }
+    .legend i { width:8px; height:8px; display:inline-block; border-radius:50%; }
+    .selected-part { display:flex; align-items:flex-start; gap:11px; }
+    .part-icon { display:grid; place-items:center; flex:0 0 34px; width:34px; height:34px; border-radius:10px; background:rgba(70,142,214,.18); color:#8fc5ff; font-size:15px; }
+    .selected-part h4 { margin:0 0 5px; font-size:11px; }
+    .selected-part p { margin:0; color:#a6bad2; font-size:10px; line-height:1.5; }
+    .bottom-note { color:#788fa9; font-size:9px; line-height:1.5; padding:0 3px; }
+    #tooltip { position:fixed; z-index:50; max-width:260px; background:#020b16; border:1px solid rgba(147,186,225,.25); color:#e7f2ff; padding:8px 10px; border-radius:8px; font-size:10px; line-height:1.45; box-shadow:0 8px 28px rgba(0,0,0,.38); pointer-events:none; opacity:0; transform:translate(10px,12px); transition:opacity .12s; }
+    #tooltip.visible { opacity:1; }
+    .toast { position:fixed; z-index:60; bottom:18px; left:50%; transform:translate(-50%,20px); opacity:0; background:#142a45; color:#eaf4ff; border:1px solid rgba(132,182,237,.28); padding:10px 14px; border-radius:10px; font-size:11px; box-shadow:var(--shadow); transition:.2s; pointer-events:none; }
+    .toast.show { transform:translate(-50%,0); opacity:1; }
+    .help-grid { display:grid; grid-template-columns:1fr 1fr; gap:9px; padding:15px 16px 17px; }
+    .help-item { padding:10px; background:rgba(27,46,73,.4); border:1px solid var(--line); border-radius:10px; }
+    .help-item strong { display:block; font-size:10px; margin-bottom:4px; }
+    .help-item p { color:var(--muted); font-size:9px; line-height:1.5; margin:0; }
+    .warning { color:#ffd0a5; }
+    @media (max-width: 1050px) { .layout { grid-template-columns:1fr; } .right-column { grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; } .right-column .controls-card { grid-row:span 2; } }
+    @media (max-width: 680px) { .app-shell { padding:12px 10px 24px; } .topbar { align-items:flex-start; } .top-actions .pill { display:none; } #viewport { min-height:350px; height:52vh; } .metrics { grid-template-columns:repeat(2,1fr); } .right-column { grid-template-columns:1fr; } .stage-head { top:9px; left:9px; right:9px; } .stage-title { padding:7px 9px; } .stage-title span { display:none; } .scene-help { font-size:9px; max-width:78%; } .playback { flex-wrap:wrap; } .playback-spacer { display:none; } .status { margin-left:auto; } .help-grid { grid-template-columns:1fr; } }
+    @media (prefers-reduced-motion: reduce) { *,*::before,*::after { transition:none !important; scroll-behavior:auto !important; } }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">✈</div>
+        <div><h1>WingLab <span style="color:#70bdff">3D</span></h1><p>Interaktives Aerodynamik-Labor · Flügel im Schnitt</p></div>
+      </div>
+      <div class="top-actions">
+        <span class="pill">3D-SIMULATION</span>
+        <span class="pill">LEHRMODELL · KEIN FLUGZEUG-DESIGNTOOL</span>
+        <button class="icon-btn" id="resetAll" data-tip="Setzt Anstellwinkel, Geschwindigkeit, Klappen, Höhe, Ansicht und Kamera auf die Startwerte zurück." aria-label="Alles zurücksetzen">↺</button>
+        <button class="icon-btn" id="fullscreen" data-tip="Öffnet die 3D-Ansicht im Vollbild. Erneut klicken oder Esc drücken, um zurückzukehren." aria-label="Vollbild">⛶</button>
+      </div>
+    </header>
+
+    <main class="layout">
+      <section class="left-column">
+        <div class="card stage-card">
+          <div class="stage-head">
+            <div class="stage-title"><strong>Flügelmodell · 3D-Schnittansicht</strong><span>Parametrisches Tragflächenmodell mit animierter Strömung</span></div>
+            <div class="view-switch" aria-label="Flügelansicht">
+              <button id="cutawayBtn" class="active" data-tip="Entfernt einen Teil der oberen Flügelhaut. Dadurch werden Holme, Rippen und innere Struktur sichtbar.">Schnitt</button>
+              <button id="wholeBtn" data-tip="Zeigt die geschlossene Tragfläche mit oberer und unterer Außenhaut.">Gesamter Flügel</button>
+            </div>
+          </div>
+          <div id="viewport" aria-label="Interaktive 3D-Ansicht des Flügels">
+            <div class="scene-label" id="labelLift">AUFTRIEB</div>
+            <div class="scene-label" id="labelDrag">WIDERSTAND</div>
+            <div class="scene-label" id="labelSpar">HOLM &amp; RIPPEN</div>
+            <div class="scene-label" id="labelFlap">WÖLBKLAPPE</div>
+            <div class="scene-label" id="labelFlow">LUFTSTROM</div>
+            <div class="scene-help">🖱 Ziehen: drehen · Mausrad: zoomen · Rechts ziehen: verschieben · Bauteil anklicken: Erklärung</div>
+          </div>
+          <div class="playback">
+            <button class="btn primary play-btn" id="playPause" data-tip="Startet oder pausiert die Bewegung der Luftteilchen. Die Regler bleiben auch im Pausemodus bedienbar.">Ⅱ&nbsp; Pause</button>
+            <div class="control-inline"><span>Animationsspeed</span><select id="speedSelect" data-tip="Bestimmt, wie schnell die Luftteilchen durch die Strömungslinien wandern."><option value="0.5">0,5×</option><option value="1" selected>1×</option><option value="1.5">1,5×</option><option value="2">2×</option></select></div>
+            <div class="playback-spacer"></div>
+            <button class="btn small" id="homeCamera" data-tip="Bringt die Kamera zurück auf die voreingestellte schräge Perspektive.">Kamera zentrieren</button>
+            <button class="btn small" id="saveImage" data-tip="Speichert einen PNG-Screenshot der aktuellen 3D-Ansicht.">Screenshot ↓</button>
+            <div class="status"><i id="statusDot" class="status-dot"></i><span id="statusText">Animation läuft</span></div>
+          </div>
+          <div class="metrics">
+            <div class="metric" data-tip="Auftrieb ist die aerodynamische Kraft senkrecht zur Anströmrichtung. Das Modell berechnet ihn aus dynamischem Druck, Flügelfläche und Auftriebsbeiwert."><div class="metric-label">Auftrieb <span>↗</span></div><div class="metric-value" id="liftValue">99,5 <span class="metric-unit">kN</span></div><div class="metric-sub" id="clValue">Cᴸ = 1,12</div></div>
+            <div class="metric" data-tip="Widerstand wirkt entgegen der Flugrichtung. Er steigt unter anderem mit Geschwindigkeit, Auftriebsbeiwert und Klappenausschlag."><div class="metric-label">Widerstand <span>→</span></div><div class="metric-value" id="dragValue">7,4 <span class="metric-unit">kN</span></div><div class="metric-sub" id="cdValue">Cᴰ = 0,078</div></div>
+            <div class="metric" data-tip="Der angezeigte Grenzwinkel ist ein vereinfachter Modellwert. Wird er überschritten, zeigt die Simulation eine abgelöste Strömung und einen sinkenden Auftrieb."><div class="metric-label">Abrisswinkel <span>∠</span></div><div class="metric-value" id="stallValue">15°</div><div class="metric-sub" id="aoaDelta">Noch 2° Reserve</div></div>
+            <div class="metric" data-tip="Zeigt vereinfacht, ob die Strömung am Flügel überwiegend anliegt oder ob sie sich auf der Oberseite ablöst."><div class="metric-label">Strömung <span>≈</span></div><div class="metric-value" id="flowValue">Anliegend</div><div class="metric-sub" id="flowSub">Gleichmäßiger Verlauf</div></div>
+          </div>
+          <div class="legend">
+            <span><i style="background:#277ff2"></i>Auftrieb</span><span><i style="background:#ff994b"></i>Widerstand</span><span><i style="background:#27b8c2"></i>Luftstrom</span><span><i style="background:#d7a45e"></i>Tragstruktur</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><div><div class="eyebrow">Live-Erklärung</div><h2 class="card-title" style="margin-top:4px">Bauteil- und Funktionsbeschreibung</h2></div><span class="pill">3D-Objekt anklicken</span></div>
+          <div class="section-body">
+            <div class="selected-part">
+              <div class="part-icon" id="partIcon">✦</div>
+              <div><h4 id="partTitle">Wähle ein Bauteil im 3D-Modell</h4><p id="partDescription">Bewege den Mauszeiger über die Flügelhaut, die Holme, die Rippen, die Wölbklappe oder die Kraftpfeile. Beim Anklicken bleibt die Erklärung hier stehen.</p></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><div><div class="eyebrow">Wissen kompakt</div><h2 class="card-title" style="margin-top:4px">Was passiert am Flügel?</h2></div></div>
+          <div class="help-grid">
+            <div class="help-item"><strong>Auftrieb</strong><p>Die Tragfläche lenkt die Luft nach unten ab und erzeugt eine Druckverteilung. Die resultierende Kraft steht näherungsweise senkrecht zur Anströmung.</p></div>
+            <div class="help-item"><strong>Anstellwinkel</strong><p>Der Winkel zwischen Flügelsehne und anströmender Luft. Ein größerer Winkel erhöht zunächst den Auftrieb – aber nicht unbegrenzt.</p></div>
+            <div class="help-item"><strong>Strömungsabriss</strong><p>Bei zu großem Anstellwinkel kann die Strömung auf der Flügeloberseite ablösen. Der Auftrieb nimmt ab und der Widerstand steigt.</p></div>
+            <div class="help-item"><strong>Wölbklappe</strong><p>Eine ausgefahrene Klappe verändert die Profilwölbung. Dadurch kann der Flügel bei geringerer Geschwindigkeit mehr Auftrieb erzeugen, allerdings mit höherem Widerstand.</p></div>
+          </div>
+        </div>
+        <p class="bottom-note">Hinweis: Diese Website ist ein interaktives Anschauungsmodell. Die Kraftwerte beruhen auf vereinfachten, festgelegten Modellparametern und ersetzen weder Windkanalversuche noch CFD- oder Flugleistungsberechnungen.</p>
+      </section>
+
+      <aside class="right-column">
+        <section class="card controls-card">
+          <div class="card-head"><div><div class="eyebrow">Flugbedingungen</div><h2 class="card-title" style="margin-top:4px">Aerodynamik-Regler</h2></div><span class="pill">LIVE</span></div>
+          <div class="section-body">
+            <div class="control">
+              <div class="control-row"><label for="aoa">Anstellwinkel (AoA)</label><output id="aoaOut">13°</output></div>
+              <input id="aoa" type="range" min="-4" max="20" step="0.5" value="13" data-tip="Verändert den Winkel zwischen Flügelsehne und anströmender Luft. Erhöhe den Wert schrittweise und beobachte, wann sich die Strömung ablöst." />
+              <div class="range-limits"><span>−4°</span><span>20°</span></div>
+            </div>
+            <div class="control">
+              <div class="control-row"><label for="airspeed">Fluggeschwindigkeit</label><output id="speedOut">90 m/s</output></div>
+              <input id="airspeed" type="range" min="40" max="120" step="1" value="90" data-tip="Ändert die Geschwindigkeit der Anströmung. Der dynamische Druck und damit die aerodynamischen Kräfte steigen ungefähr mit dem Quadrat der Geschwindigkeit." />
+              <div class="range-limits"><span>40 m/s</span><span>120 m/s</span></div>
+            </div>
+            <div class="control">
+              <div class="control-row"><label for="flap">Wölbklappe</label><output id="flapOut">0°</output></div>
+              <input id="flap" type="range" min="0" max="35" step="1" value="0" data-tip="Fährt die hintere Flügelklappe nach unten aus. Mehr Klappe erhöht im Modell den Auftrieb, aber auch den Widerstand und verändert den Abrisswinkel leicht." />
+              <div class="range-limits"><span>0° eingefahren</span><span>35° ausgefahren</span></div>
+            </div>
+            <div class="control" style="margin-bottom:4px">
+              <div class="control-row"><label for="altitude">Druckhöhe / Dichte-Modell</label><output id="altitudeOut">0 m</output></div>
+              <input id="altitude" type="range" min="0" max="12000" step="500" value="0" data-tip="Vereinfacht die Luftdichte mit zunehmender Höhe. Bei gleicher Geschwindigkeit sinkt dadurch der dynamische Druck und die berechneten Kräfte werden kleiner." />
+              <div class="range-limits"><span>0 m · Meereshöhe</span><span>12.000 m</span></div>
+            </div>
+            <p class="control-note">Die Luftdichte wird über ein vereinfachtes exponentielles Höhenmodell angenähert.</p>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-head"><div><div class="eyebrow">Schnell ausprobieren</div><h2 class="card-title" style="margin-top:4px">Flugsituationen</h2></div></div>
+          <div class="section-body">
+            <div class="preset-grid">
+              <button class="preset" data-preset="cruise" data-tip="Beispiel für einen ruhigen Reiseflug: geringer Klappenausschlag und kleiner Anstellwinkel."><strong>✈ Reiseflug</strong><small>AoA 3° · 90 m/s · Klappe 0°</small></button>
+              <button class="preset" data-preset="approach" data-tip="Beispiel für einen Anflug: geringere Geschwindigkeit und ausgefahrene Wölbklappe."><strong>↘ Anflug</strong><small>AoA 9° · 65 m/s · Klappe 25°</small></button>
+              <button class="preset" data-preset="nearstall" data-tip="Bringt den Flügel nahe an den modellierten Abrisswinkel. Beobachte die Strömungslinien."><strong>⚠ Nahe am Abriss</strong><small>AoA 14° · 65 m/s · Klappe 5°</small></button>
+              <button class="preset" data-preset="stall" data-tip="Überschreitet den modellierten Abrisswinkel. Die Strömung wird sichtbar unruhig und der Auftrieb fällt im Modell ab."><strong>⛔ Strömungsabriss</strong><small>AoA 18° · 60 m/s · Klappe 0°</small></button>
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-head"><div><div class="eyebrow">Darstellung</div><h2 class="card-title" style="margin-top:4px">Ebenen ein- / ausblenden</h2></div></div>
+          <div class="section-body">
+            <div class="toggle-grid">
+              <label class="toggle" data-tip="Zeigt die türkisfarbenen Stromlinien und die darin wandernden Luftteilchen."><input type="checkbox" id="showFlow" checked /> Luftstrom</label>
+              <label class="toggle" data-tip="Blendet die blauen Auftriebs- und orangefarbenen Widerstandspfeile ein oder aus."><input type="checkbox" id="showForces" checked /> Kraftpfeile</label>
+              <label class="toggle" data-tip="Zeigt erklärende Beschriftungen direkt am 3D-Modell."><input type="checkbox" id="showLabels" checked /> Bauteil-Labels</label>
+              <label class="toggle" data-tip="Blendet die inneren Rippen und Holme in der Schnittansicht ein oder aus."><input type="checkbox" id="showStructure" checked /> Innenstruktur</label>
+              <label class="toggle" data-tip="Zeigt zusätzliche kleine Druck-/Kraftpfeile entlang der Tragfläche."><input type="checkbox" id="showSecondary" checked /> Zusatzpfeile</label>
+              <label class="toggle" data-tip="Aktiviert die automatische Kameradrehung. Du kannst weiterhin manuell drehen und zoomen."><input type="checkbox" id="autoRotate" /> Auto-Rotation</label>
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-head"><div><div class="eyebrow">Modellwerte</div><h2 class="card-title" style="margin-top:4px">Berechnungsgrundlage</h2></div></div>
+          <div class="section-body">
+            <div class="info-box"><h4>Auftriebs- und Widerstandskraft</h4><p>Die Simulation nutzt die Standardform der aerodynamischen Kraftgleichung. Die Koeffizienten werden hier durch ein vereinfachtes Lehrmodell aus Anstellwinkel und Klappenstellung angenähert.</p><div class="formula">F = ½ · ρ · v² · S · C</div></div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px">
+              <div class="metric"><div class="metric-label">Dichte ρ</div><div class="metric-value" id="rhoValue" style="font-size:16px">1,225</div><div class="metric-sub">kg/m³</div></div>
+              <div class="metric"><div class="metric-label">Dynamischer Druck q</div><div class="metric-value" id="qValue" style="font-size:16px">4,96</div><div class="metric-sub">kPa</div></div>
+              <div class="metric"><div class="metric-label">Gleitverhältnis L/D</div><div class="metric-value" id="ldValue" style="font-size:16px">13,5</div><div class="metric-sub">Auftrieb / Widerstand</div></div>
+              <div class="metric"><div class="metric-label">Modellfläche S</div><div class="metric-value" style="font-size:16px">18,0</div><div class="metric-sub">m² (fest)</div></div>
+            </div>
+          </div>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <div id="tooltip" role="tooltip"></div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // ---------------------------------------------------------------------
+    // WingLab 3D – Educational aerodynamic model. Not a CFD solver.
+    // ---------------------------------------------------------------------
+    const $ = (id) => document.getElementById(id);
+    const viewport = $('viewport');
+    const state = {
+      aoa: 13, speed: 90, flap: 0, altitude: 0, animationSpeed: 1,
+      playing: true, cutaway: true, showFlow: true, showForces: true,
+      showLabels: true, showStructure: true, showSecondary: true,
+      autoRotate: false, elapsed: 0, selected: null
+    };
+    const MODEL = { span: 8.8, chord: 2.9, area: 18.0, rho0: 1.225 };
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#dce8f1');
+    scene.fog = new THREE.Fog('#dce8f1', 17, 36);
+    const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 100);
+    const homePosition = new THREE.Vector3(9.4, 6.7, 9.0);
+    camera.position.copy(homePosition);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, preserveDrawingBuffer: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.12;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    viewport.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.target.set(0, 0.05, 0);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.055;
+    controls.minDistance = 5.2;
+    controls.maxDistance = 23;
+    controls.maxPolarAngle = Math.PI * 0.49;
+    controls.autoRotate = false;
+    controls.autoRotateSpeed = 0.65;
+
+    scene.add(new THREE.HemisphereLight(0xe9f5ff, 0x61758a, 2.0));
+    const keyLight = new THREE.DirectionalLight(0xffffff, 3.1);
+    keyLight.position.set(-5, 10, 7);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(2048, 2048);
+    keyLight.shadow.camera.left = -9; keyLight.shadow.camera.right = 9;
+    keyLight.shadow.camera.top = 9; keyLight.shadow.camera.bottom = -9;
+    scene.add(keyLight);
+    const rimLight = new THREE.DirectionalLight(0x82c9ff, 1.2);
+    rimLight.position.set(6, 4, -8); scene.add(rimLight);
+    const fillLight = new THREE.PointLight(0x9ed9e7, 0.7, 18);
+    fillLight.position.set(0, 4, 2); scene.add(fillLight);
+
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshStandardMaterial({ color: 0xd5e1e9, roughness: 0.95, metalness: 0 }));
+    ground.rotation.x = -Math.PI / 2; ground.position.y = -1.05; ground.receiveShadow = true; scene.add(ground);
+    const grid = new THREE.GridHelper(25, 25, 0x9eb5c8, 0xb9c9d6);
+    grid.position.y = -1.035; grid.material.transparent = true; grid.material.opacity = 0.23; scene.add(grid);
+
+    const wingGroup = new THREE.Group(); scene.add(wingGroup);
+    const structureGroup = new THREE.Group(); wingGroup.add(structureGroup);
+    const flowGroup = new THREE.Group(); scene.add(flowGroup);
+    const forceGroup = new THREE.Group(); scene.add(forceGroup);
+    const secondaryGroup = new THREE.Group(); forceGroup.add(secondaryGroup);
+    const pickables = [];
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    const clock = new THREE.Clock();
+
+    const materials = {
+      skin: new THREE.MeshPhysicalMaterial({ color: 0x71899e, metalness: 0.32, roughness: 0.36, clearcoat: 0.28, clearcoatRoughness: 0.4, side: THREE.DoubleSide }),
+      underside: new THREE.MeshStandardMaterial({ color: 0xa9bbc8, metalness: 0.18, roughness: 0.48, side: THREE.DoubleSide }),
+      flap: new THREE.MeshPhysicalMaterial({ color: 0x4c718d, metalness: 0.38, roughness: 0.34, clearcoat: 0.24, side: THREE.DoubleSide }),
+      rib: new THREE.MeshStandardMaterial({ color: 0xc3a36b, metalness: 0.55, roughness: 0.42, side: THREE.DoubleSide }),
+      spar: new THREE.MeshStandardMaterial({ color: 0x657d8c, metalness: 0.66, roughness: 0.34 }),
+      dark: new THREE.MeshStandardMaterial({ color: 0x263e50, metalness: 0.55, roughness: 0.38 })
+    };
+
+    function chordAt(x) { return MODEL.chord * (1 - 0.22 * Math.min(1, Math.abs(x) / (MODEL.span / 2))); }
+    function airfoil(u, chord) {
+      const x = THREE.MathUtils.clamp(u, 0.0001, 0.9999);
+      const t = 0.12, m = 0.02, p = 0.4;
+      const yt = 5 * t * chord * (0.2969 * Math.sqrt(x) - 0.1260 * x - 0.3516 * x*x + 0.2843 * x*x*x - 0.1015 * x*x*x*x);
+      const yc = x < p ? m / (p*p) * (2*p*x - x*x) * chord : m / ((1-p)*(1-p)) * ((1-2*p) + 2*p*x - x*x) * chord;
+      const z = (x - 0.5) * chord;
+      return { top: yc + yt, bottom: yc - yt, z };
+    }
+    function buildSurfaceGeometry(xMin, xMax, uMin, uMax, upper, pivot = null) {
+      const spanSteps = 52, chordSteps = 44;
+      const positions = [], uvs = [], indices = [];
+      for (let i=0; i<=spanSteps; i++) {
+        const x = xMin + (xMax-xMin) * i/spanSteps;
+        const chord = chordAt(x);
+        for (let j=0; j<=chordSteps; j++) {
+          const u = uMin + (uMax-uMin) * j/chordSteps;
+          const a = airfoil(u, chord);
+          let y = upper ? a.top : a.bottom;
+          let z = a.z;
+          if (pivot) { y -= pivot.y; z -= pivot.z; }
+          positions.push(x, y, z); uvs.push(j/chordSteps, i/spanSteps);
+        }
+      }
+      for (let i=0; i<spanSteps; i++) for (let j=0; j<chordSteps; j++) {
+        const a = i*(chordSteps+1)+j, b=a+chordSteps+1;
+        if (upper) indices.push(a,b,a+1,b,b+1,a+1); else indices.push(a,a+1,b,b,a+1,b+1);
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions,3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs,2));
+      geo.setIndex(indices); geo.computeVertexNormals(); return geo;
+    }
+    function setInfo(object, title, description, icon='✦') {
+      object.userData.info = { title, description, icon };
+      pickables.push(object);
+      return object;
+    }
+    function makeSurface(xMin,xMax,uMin,uMax,upper,material,parent,name,info,pivot=null) {
+      const mesh = new THREE.Mesh(buildSurfaceGeometry(xMin,xMax,uMin,uMax,upper,pivot), material);
+      mesh.name = name; mesh.castShadow = true; mesh.receiveShadow = true;
+      if (info) setInfo(mesh, info[0], info[1], info[2]);
+      parent.add(mesh); return mesh;
+    }
+
+    // Wing skins: the right upper half can be hidden for the cutaway view.
+    const upperLeft = makeSurface(-4.4, 0.12, 0, 0.78, true, materials.skin, wingGroup, 'Obere Flügelhaut links', ['Obere Flügelhaut','Die Außenhaut bildet die aerodynamische Oberfläche. Ihre Form beeinflusst die Druckverteilung und damit Auftrieb und Widerstand.','▱']);
+    const upperRight = makeSurface(0.12, 4.4, 0, 0.78, true, materials.skin, wingGroup, 'Obere Flügelhaut rechts', ['Obere Flügelhaut','Im Modus „Gesamter Flügel“ ist hier die geschlossene obere Außenhaut zu sehen. In der Schnittansicht wird dieser Abschnitt entfernt, um die innere Tragstruktur zu zeigen.','▱']);
+    const lowerSkin = makeSurface(-4.4, 4.4, 0, 1, false, materials.underside, wingGroup, 'Untere Flügelhaut', ['Untere Flügelhaut','Die untere Außenhaut schließt den Flügel ab und überträgt aerodynamische Lasten in die innere Tragstruktur.','▱']);
+
+    // Flap surface rotates around a hinge at roughly 78% chord.
+    const hinge = airfoil(0.78, MODEL.chord);
+    const flapPivot = { y: hinge.top * 0.48 + hinge.bottom * 0.52, z: hinge.z };
+    const flapGroup = new THREE.Group(); flapGroup.position.set(0, flapPivot.y, flapPivot.z); wingGroup.add(flapGroup);
+    makeSurface(-4.4,4.4,0.78,1,true,materials.flap,flapGroup,'Oberseite der Wölbklappe',['Wölbklappe','Die Wölbklappe sitzt an der Hinterkante. Beim Ausfahren wird die Profilwölbung größer. Das kann bei niedriger Geschwindigkeit mehr Auftrieb ermöglichen, erzeugt aber zusätzlichen Widerstand.','↘'],flapPivot);
+    makeSurface(-4.4,4.4,0.78,1,false,materials.underside,flapGroup,'Unterseite der Wölbklappe',['Wölbklappe','Die Klappe ist beweglich und wird um ihre Scharnierlinie nach unten gedreht. Der Regler rechts steuert den Ausschlag.','↘'],flapPivot);
+    const hingeLine = new THREE.Mesh(new THREE.CylinderGeometry(0.025,0.025,8.75,12), new THREE.MeshStandardMaterial({ color:0x263e50, metalness:.6, roughness:.3 }));
+    hingeLine.rotation.z=Math.PI/2; hingeLine.position.set(0,flapPivot.y,flapPivot.z); flapGroup.add(hingeLine);
+
+    // Inner wing structure: airfoil-shaped ribs with lightening holes.
+    function createRib(x) {
+      const ch=chordAt(x), shape=new THREE.Shape(), N=44;
+      for (let i=0;i<=N;i++) { const u=i/N, a=airfoil(u,ch); if(i===0) shape.moveTo(a.z,a.top); else shape.lineTo(a.z,a.top); }
+      for (let i=N;i>=0;i--) { const u=i/N, a=airfoil(u,ch); shape.lineTo(a.z,a.bottom); }
+      shape.closePath();
+      [0.28,0.54].forEach((u,idx)=>{
+        const a=airfoil(u,ch), hole=new THREE.Path();
+        hole.absellipse(a.z, (a.top+a.bottom)*0.5, ch*(idx===0?0.075:0.065), 0.075, 0, Math.PI*2, true, 0);
+        shape.holes.push(hole);
+      });
+      const geo=new THREE.ExtrudeGeometry(shape,{depth:0.045,bevelEnabled:false,curveSegments:8});
+      const rib=new THREE.Mesh(geo,materials.rib);
+      rib.rotation.y=-Math.PI/2; rib.position.set(x+0.02,0,0); rib.castShadow=true; rib.receiveShadow=true;
+      setInfo(rib,'Flügelrippe','Die Rippen geben dem Flügelprofil seine Form. Sie verbinden obere und untere Außenhaut und leiten die Kräfte zu den Holmen weiter. Die Öffnungen reduzieren Gewicht.','⌁');
+      structureGroup.add(rib);
+    }
+    for (let x=0.28; x<=4.16; x+=0.48) createRib(x);
+
+    // Two simplified longitudinal spars and their upper/lower caps.
+    function addSpar(z, label) {
+      const web=new THREE.Mesh(new THREE.BoxGeometry(8.15,0.27,0.095),materials.spar);
+      web.position.set(0,0,z); web.castShadow=true; web.receiveShadow=true;
+      setInfo(web,label,'Ein Holm verläuft in Spannweitenrichtung. Er ist ein wesentliches tragendes Bauteil und nimmt einen großen Teil der Biegebeanspruchung des Flügels auf.','▤');
+      structureGroup.add(web);
+      const capTop=new THREE.Mesh(new THREE.BoxGeometry(8.2,0.045,0.15),materials.dark);
+      capTop.position.set(0,0.16,z); capTop.castShadow=true; structureGroup.add(capTop);
+      const capBottom=new THREE.Mesh(new THREE.BoxGeometry(8.2,0.045,0.15),materials.dark);
+      capBottom.position.set(0,-0.16,z); capBottom.castShadow=true; structureGroup.add(capBottom);
+    }
+    addSpar(-0.52,'Vorderholm'); addSpar(0.38,'Hinterholm');
+    const braceMat=new THREE.MeshStandardMaterial({color:0xb78b50,metalness:.55,roughness:.4});
+    for(let i=0;i<7;i++) {
+      const x=0.48+i*.52;
+      const brace=new THREE.Mesh(new THREE.CylinderGeometry(.018,.018,.33,8),braceMat);
+      brace.position.set(x,0,(-.52+.38)/2); brace.rotation.z=(i%2?-.23:.23); structureGroup.add(brace);
+    }
+
+    // Small wing tip caps and leading-edge reinforcement.
+    const tipCap=new THREE.Mesh(new THREE.BoxGeometry(.1,.12,2.02),materials.spar);
+    tipCap.position.set(4.35,-.005,0); structureGroup.add(tipCap);
+    const leadingEdge=new THREE.Mesh(new THREE.BoxGeometry(8.65,.055,.07),new THREE.MeshStandardMaterial({color:0x284f75,metalness:.5,roughness:.32}));
+    leadingEdge.position.set(0,.015,-1.34); leadingEdge.castShadow=true; wingGroup.add(leadingEdge);
+    setInfo(leadingEdge,'Nasenleiste','Die Nasenleiste bildet die vordere Kante des Flügels. Ihre Form beeinflusst, wie die Luft auf das Profil trifft.','◖');
+
+    // Main force arrows, scaled from live model values.
+    const liftArrow = new THREE.ArrowHelper(new THREE.Vector3(0,1,0),new THREE.Vector3(0,.18,.05),2.2,0x217cf0,0.33,0.20);
+    forceGroup.add(liftArrow); setInfo(liftArrow,'Auftrieb','Der Auftrieb wirkt im Modell nach oben. Der Pfeil wird mit dem berechneten Auftriebswert skaliert.','↑');
+    const dragArrow = new THREE.ArrowHelper(new THREE.Vector3(0,0,-1),new THREE.Vector3(.05,.25,.25),1.2,0xf28a43,.25,.15);
+    forceGroup.add(dragArrow); setInfo(dragArrow,'Widerstand','Der Widerstand wirkt entgegen der Flugrichtung. Ein größerer Widerstand verlängert den orangefarbenen Kraftpfeil.','→');
+    const secondaryArrows=[];
+    for(let i=0;i<7;i++) {
+      const x=-3.5+i*(7/6);
+      const arrow=new THREE.ArrowHelper(new THREE.Vector3(0,1,0),new THREE.Vector3(x,-.45,.05),.55,0xd18d38,.13,.08);
+      secondaryGroup.add(arrow); secondaryArrows.push(arrow);
+    }
+
+    // Airflow streamlines and moving tracer particles.
+    const flowLines=[]; const particles=[];
+    const flowMaterial=new THREE.LineBasicMaterial({color:0x20aeb7,transparent:true,opacity:.76});
+    const flowDotMaterial=new THREE.MeshStandardMaterial({color:0x067d91,emissive:0x075a68,emissiveIntensity:.42,roughness:.25});
+    function streamlineHeight(z, offset, side, phase, station) {
+      const u=THREE.MathUtils.clamp((z+1.45)/2.9,0,1);
+      const a=airfoil(u,chordAt(station));
+      const profile = side>0 ? a.top : a.bottom;
+      const blend=THREE.MathUtils.smoothstep(z,-1.8,-1.12)*(1-THREE.MathUtils.smoothstep(z,1.15,1.8));
+      const aoaSlope = -Math.tan(state.aoa*Math.PI/180)*0.22*(z+0.15);
+      const arch = side>0 ? 0.11*Math.exp(-Math.pow((z+0.05)/.75,2)) : -0.045*Math.exp(-Math.pow((z+0.05)/.75,2));
+      const separation=state.aoa>stallAngle()?Math.min(1,(state.aoa-stallAngle())/5):0;
+      const turbulent = separation * Math.max(0,z-.15) * (.11*Math.sin(z*7+phase+station*1.7)+.055*Math.sin(z*13-phase));
+      return profile*blend + side*offset + aoaSlope + arch*blend + turbulent*blend;
+    }
+    function clearFlow() {
+      for(const entry of flowLines) { flowGroup.remove(entry.line); entry.line.geometry.dispose(); entry.line.material.dispose(); }
+      for(const p of particles) { flowGroup.remove(p.mesh); p.mesh.geometry.dispose(); }
+      flowLines.length=0; particles.length=0;
+    }
+    function rebuildFlow() {
+      clearFlow(); if(!state.showFlow) return;
+      const stations=[-3.55,-2.2,-.75,.8,2.35,3.65];
+      stations.forEach((station,si)=>{
+        [1,-1].forEach(side=>{
+          const count=side>0?4:3;
+          for(let k=0;k<count;k++) {
+            const offset=(side>0?.30:.26)+k*(side>0?.27:.24);
+            const pts=[]; const phase=k*.8+si*.55;
+            for(let j=0;j<=54;j++) {
+              const z=-3.25+j*(6.55/54);
+              const y=streamlineHeight(z,offset,side,phase,station);
+              pts.push(new THREE.Vector3(station,y,z));
+            }
+            const curve=new THREE.CatmullRomCurve3(pts);
+            const geom=new THREE.BufferGeometry().setFromPoints(curve.getPoints(80));
+            const line=new THREE.Line(geom,flowMaterial.clone()); line.material.opacity=side>0?.8:.42; flowGroup.add(line);
+            flowLines.push({line,curve,phase:Math.random()*.7});
+            for(let q=0;q<2;q++) {
+              const dot=new THREE.Mesh(new THREE.SphereGeometry(.045,10,8),flowDotMaterial);
+              flowGroup.add(dot); particles.push({mesh:dot,path:flowLines[flowLines.length-1],offset:q*.48+Math.random()*.08});
+            }
+          }
+        });
+      });
+    }
+
+    // Labels are HTML elements projected from 3D anchor points.
+    const labelData=[
+      {el:$('labelLift'),point:new THREE.Vector3(0,2.65,.05)},
+      {el:$('labelDrag'),point:new THREE.Vector3(1.1,.55,1.9)},
+      {el:$('labelSpar'),point:new THREE.Vector3(2.65,.34,-.1)},
+      {el:$('labelFlap'),point:new THREE.Vector3(2.8,.24,1.1)},
+      {el:$('labelFlow'),point:new THREE.Vector3(-3.65,.88,-2.1)}
+    ];
+    function projectLabels() {
+      const w=viewport.clientWidth,h=viewport.clientHeight;
+      for(const item of labelData) {
+        const p=item.point.clone().project(camera);
+        const visible=p.z<1 && p.z>-1 && state.showLabels;
+        item.el.classList.toggle('hidden',!visible);
+        if(visible) item.el.style.left=((p.x*.5+.5)*w)+'px',item.el.style.top=((-p.y*.5+.5)*h)+'px';
+      }
+    }
+
+    function stallAngle(){ return 15 - state.flap*.025; }
+    function calculate() {
+      const rho=MODEL.rho0*Math.exp(-state.altitude/8500);
+      const q=.5*rho*state.speed*state.speed;
+      const alpha=state.aoa, stall=stallAngle();
+      const attachedCl=.27+.065*alpha+.012*state.flap;
+      const clMax=1.45+.012*state.flap;
+      const separated=alpha>stall;
+      const cl=separated ? Math.max(.18,clMax-.058*(alpha-stall)) : Math.min(clMax,attachedCl);
+      const cd=.024+.047*cl*cl+.0009*state.flap+(separated?.035+.004*(alpha-stall):0);
+      const lift=q*MODEL.area*cl;
+      const drag=q*MODEL.area*cd;
+      return {rho,q,cl,cd,lift,drag,stall,separated,ld:Math.abs(lift)/(drag||1)};
+    }
+    const fmt=(n,d=1)=>Number(n).toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d});
+    function updateMetrics() {
+      const m=calculate();
+      $('liftValue').innerHTML=`${fmt(m.lift/1000,1)} <span class="metric-unit">kN</span>`;
+      $('dragValue').innerHTML=`${fmt(m.drag/1000,1)} <span class="metric-unit">kN</span>`;
+      $('clValue').textContent=`Cᴸ = ${fmt(m.cl,2)}`;
+      $('cdValue').textContent=`Cᴰ = ${fmt(m.cd,3)}`;
+      $('stallValue').textContent=`${fmt(m.stall,1)}°`;
+      $('aoaDelta').textContent=m.separated?`${fmt(state.aoa-m.stall,1)}° über Grenzwinkel`:`Noch ${fmt(m.stall-state.aoa,1)}° Reserve`;
+      $('flowValue').textContent=m.separated?'Abgelöst':'Anliegend';
+      $('flowValue').style.color=m.separated?'#ff8b89':'#70ddb1';
+      $('flowSub').textContent=m.separated?'Unruhige Strömung · Auftrieb sinkt':'Gleichmäßiger Verlauf';
+      $('rhoValue').textContent=fmt(m.rho,3);
+      $('qValue').textContent=fmt(m.q/1000,2);
+      $('ldValue').textContent=fmt(m.ld,1);
+      $('aoaOut').textContent=`${fmt(state.aoa,1)}°`;
+      $('speedOut').textContent=`${state.speed} m/s`;
+      $('flapOut').textContent=`${state.flap}°`;
+      $('altitudeOut').textContent=`${state.altitude.toLocaleString('de-DE')} m`;
+      const liftLen=THREE.MathUtils.clamp(Math.abs(m.lift)/100000*2.25,.25,3.45);
+      liftArrow.setDirection(new THREE.Vector3(0,m.lift>=0?1:-1,0)); liftArrow.setLength(liftLen,.34,.2);
+      dragArrow.setLength(THREE.MathUtils.clamp(m.drag/7500*1.15,.22,2.2),.25,.15);
+      for(const [i,a] of secondaryArrows.entries()) {
+        const scale=THREE.MathUtils.clamp(Math.abs(m.lift)/100000*(.42+.18*Math.cos(i/6*Math.PI)),.12,.8);
+        a.setDirection(new THREE.Vector3(0,m.lift>=0?1:-1,0)); a.setLength(scale,.13,.08);
+      }
+      forceGroup.visible=state.showForces;
+      secondaryGroup.visible=state.showSecondary && state.showForces;
+      $('statusText').textContent=m.separated?'Strömung abgelöst':(state.playing?'Animation läuft':'Pausiert');
+      $('statusDot').classList.toggle('paused',!state.playing || m.separated);
+      if(m.separated) $('statusDot').style.background='#ff707d'; else $('statusDot').style.background='';
+    }
+
+    function syncView() {
+      upperRight.visible=!state.cutaway;
+      structureGroup.visible=state.cutaway && state.showStructure;
+      $('cutawayBtn').classList.toggle('active',state.cutaway);
+      $('wholeBtn').classList.toggle('active',!state.cutaway);
+      forceGroup.visible=state.showForces;
+      secondaryGroup.visible=state.showSecondary && state.showForces;
+      projectLabels();
+    }
+    function setPart(info) {
+      if(!info) return;
+      $('partIcon').textContent=info.icon||'✦';
+      $('partTitle').textContent=info.title;
+      $('partDescription').textContent=info.description;
+    }
+    function resetCamera() { camera.position.copy(homePosition); controls.target.set(0,.05,0); controls.update(); }
+
+    // Event wiring for controls and presets.
+    $('aoa').addEventListener('input',e=>{state.aoa=Number(e.target.value);updateMetrics();rebuildFlow();});
+    $('airspeed').addEventListener('input',e=>{state.speed=Number(e.target.value);updateMetrics();});
+    $('flap').addEventListener('input',e=>{state.flap=Number(e.target.value);flapGroup.rotation.x=THREE.MathUtils.degToRad(state.flap);updateMetrics();rebuildFlow();});
+    $('altitude').addEventListener('input',e=>{state.altitude=Number(e.target.value);updateMetrics();});
+    $('speedSelect').addEventListener('change',e=>state.animationSpeed=Number(e.target.value));
+    $('playPause').addEventListener('click',()=>{
+      state.playing=!state.playing;
+      $('playPause').innerHTML=state.playing?'Ⅱ&nbsp; Pause':'▶&nbsp; Weiter';
+      $('statusText').textContent=state.playing?'Animation läuft':'Pausiert';
+      $('statusDot').classList.toggle('paused',!state.playing);
+    });
+    $('cutawayBtn').addEventListener('click',()=>{state.cutaway=true;syncView();});
+    $('wholeBtn').addEventListener('click',()=>{state.cutaway=false;syncView();});
+    $('showFlow').addEventListener('change',e=>{state.showFlow=e.target.checked;rebuildFlow();});
+    $('showForces').addEventListener('change',e=>{state.showForces=e.target.checked;syncView();});
+    $('showLabels').addEventListener('change',e=>{state.showLabels=e.target.checked;projectLabels();});
+    $('showStructure').addEventListener('change',e=>{state.showStructure=e.target.checked;syncView();});
+    $('showSecondary').addEventListener('change',e=>{state.showSecondary=e.target.checked;syncView();});
+    $('autoRotate').addEventListener('change',e=>{state.autoRotate=e.target.checked;controls.autoRotate=state.autoRotate;});
+    $('homeCamera').addEventListener('click',resetCamera);
+    $('resetAll').addEventListener('click',()=>{
+      Object.assign(state,{aoa:13,speed:90,flap:0,altitude:0,animationSpeed:1,playing:true,cutaway:true,showFlow:true,showForces:true,showLabels:true,showStructure:true,showSecondary:true,autoRotate:false});
+      $('aoa').value=13;$('airspeed').value=90;$('flap').value=0;$('altitude').value=0;$('speedSelect').value='1';
+      for(const id of ['showFlow','showForces','showLabels','showStructure','showSecondary','autoRotate']) $(id).checked=state[id];
+      controls.autoRotate=false;flapGroup.rotation.x=0;$('playPause').innerHTML='Ⅱ&nbsp; Pause';
+      syncView();updateMetrics();rebuildFlow();resetCamera();showToast('Simulation zurückgesetzt.');
+    });
+    $('fullscreen').addEventListener('click',async()=>{
+      try { if(!document.fullscreenElement) await viewport.requestFullscreen(); else await document.exitFullscreen(); }
+      catch(err){showToast('Vollbild wird von diesem Browser nicht unterstützt.');}
+    });
+    $('saveImage').addEventListener('click',()=>{
+      try { renderer.render(scene,camera); const a=document.createElement('a');a.download='winglab-3d-screenshot.png';a.href=renderer.domElement.toDataURL('image/png');a.click();showToast('Screenshot gespeichert.'); }
+      catch(err){showToast('Screenshot konnte nicht erstellt werden.');}
+    });
+    const presets={
+      cruise:{aoa:3,speed:90,flap:0,altitude:9000},
+      approach:{aoa:9,speed:65,flap:25,altitude:1000},
+      nearstall:{aoa:14,speed:65,flap:5,altitude:0},
+      stall:{aoa:18,speed:60,flap:0,altitude:0}
+    };
+    document.querySelectorAll('[data-preset]').forEach(btn=>btn.addEventListener('click',()=>{
+      const p=presets[btn.dataset.preset];Object.assign(state,p);
+      $('aoa').value=state.aoa;$('airspeed').value=state.speed;$('flap').value=state.flap;$('altitude').value=state.altitude;
+      flapGroup.rotation.x=THREE.MathUtils.degToRad(state.flap);updateMetrics();rebuildFlow();
+    }));
+
+    // Hover tooltips: every interactive control with data-tip explains itself.
+    const tooltip=$('tooltip');
+    document.addEventListener('pointerover',e=>{
+      const target=e.target.closest('[data-tip]');if(!target)return;
+      tooltip.textContent=target.dataset.tip;tooltip.classList.add('visible');
+    });
+    document.addEventListener('pointermove',e=>{
+      if(!tooltip.classList.contains('visible'))return;
+      const left=Math.min(e.clientX+14,window.innerWidth-275);
+      const top=Math.min(e.clientY+16,window.innerHeight-100);
+      tooltip.style.left=Math.max(8,left)+'px';tooltip.style.top=Math.max(8,top)+'px';
+    });
+    document.addEventListener('pointerout',e=>{if(e.target.closest('[data-tip]'))tooltip.classList.remove('visible');});
+    let toastTimer;
+    function showToast(message){const t=$('toast');t.textContent=message;t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),2100);}
+
+    // Raycasting makes individual physical components selectable.
+    let hoveredObject=null;
+    const originalEmissive=new Map();
+    function onPointerMove(event) {
+      const rect=renderer.domElement.getBoundingClientRect();
+      pointer.x=((event.clientX-rect.left)/rect.width)*2-1;
+      pointer.y=-((event.clientY-rect.top)/rect.height)*2+1;
+      raycaster.setFromCamera(pointer,camera);
+      const hits=raycaster.intersectObjects(pickables,true);
+      let hit=hits.find(h=>h.object.userData.info)?.object||null;
+      if(hit!==hoveredObject) {
+        hoveredObject=hit;
+        renderer.domElement.style.cursor=hit?'pointer':'grab';
+        if(hit) setPart(hit.userData.info);
+      }
+    }
+    renderer.domElement.addEventListener('pointermove',onPointerMove);
+    renderer.domElement.addEventListener('click',()=>{
+      if(hoveredObject?.userData?.info){state.selected=hoveredObject;setPart(hoveredObject.userData.info);}
+    });
+    renderer.domElement.addEventListener('pointerleave',()=>{hoveredObject=null;renderer.domElement.style.cursor='grab';});
+
+    function resize() {
+      const w=viewport.clientWidth,h=viewport.clientHeight;
+      if(!w||!h)return;
+      camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false);projectLabels();
+    }
+    const resizeObserver=new ResizeObserver(resize);resizeObserver.observe(viewport);
+    window.addEventListener('resize',resize);
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const delta=Math.min(clock.getDelta(),.05);
+      controls.update();
+      if(state.playing) {
+        state.elapsed+=delta*state.animationSpeed;
+        for(const p of particles) {
+          const t=(state.elapsed*.12+p.offset)%1;
+          p.mesh.position.copy(p.path.curve.getPointAt(t));
+          p.mesh.scale.setScalar(.78+.22*Math.sin(t*Math.PI*2));
+        }
+      }
+      projectLabels();
+      renderer.render(scene,camera);
+    }
+
+    // Initial state.
+    flapGroup.rotation.x=0;
+    rebuildFlow();updateMetrics();syncView();resize();animate();
+
+    // Show an actionable fallback if WebGL cannot initialize in a browser.
+    window.addEventListener('error',e=>{
+      if(String(e.message||'').toLowerCase().includes('webgl')) showToast('WebGL ist nicht verfügbar. Bitte Hardwarebeschleunigung im Browser aktivieren.');
+    });
+  </script>
+</body>
+</html>
